@@ -10,6 +10,7 @@ use App\Services\BookingPaymentsService;
 use App\Services\DoctorSettlementService;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -52,6 +53,44 @@ class DoctorSettlementsController extends Controller
         $departments = Department::active()->ordered()->get();
 
         return view('admin.doctor-settlements.index', compact('settlements', 'doctors', 'departments'));
+    }
+
+    public function create(): View
+    {
+        $doctors = Doctor::with('user')->orderBy('first_name')->orderBy('last_name')->get();
+
+        return view('admin.doctor-settlements.create', compact('doctors'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'doctor_id' => 'required|exists:doctors,id',
+            'period_start' => 'required|date',
+            'period_end' => 'required|date|after_or_equal:period_start',
+            'notes' => 'nullable|string|max:5000',
+            'initial_status' => 'required|in:draft,submitted',
+        ]);
+
+        $doctor = Doctor::findOrFail($validated['doctor_id']);
+
+        try {
+            $settlement = $this->doctorSettlementService->createDraftSettlementForDateRange(
+                $doctor,
+                Carbon::parse($validated['period_start']),
+                Carbon::parse($validated['period_end']),
+                DoctorSettlement::PERIOD_CUSTOM,
+                $validated['notes'] ?? null,
+                $validated['initial_status']
+            );
+        } catch (\InvalidArgumentException $e) {
+            return redirect()->back()
+                ->withInput()
+                ->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('admin.doctor-settlements.show', $settlement)
+            ->with('success', 'Settlement created from completed payments in the selected date range.');
     }
 
     public function show(DoctorSettlement $doctorSettlement): View
@@ -231,6 +270,12 @@ class DoctorSettlementsController extends Controller
         $current = $doctorSettlement->status;
 
         $allowed = match ($current) {
+            DoctorSettlement::STATUS_DRAFT => [
+                DoctorSettlement::STATUS_SUBMITTED,
+                DoctorSettlement::STATUS_APPROVED,
+                DoctorSettlement::STATUS_REJECTED,
+                DoctorSettlement::STATUS_PAID,
+            ],
             DoctorSettlement::STATUS_SUBMITTED => [
                 DoctorSettlement::STATUS_APPROVED,
                 DoctorSettlement::STATUS_REJECTED,
@@ -252,6 +297,16 @@ class DoctorSettlementsController extends Controller
             'reviewed_at' => now(),
             'reviewed_by' => Auth::id(),
         ];
+
+        if ($current === DoctorSettlement::STATUS_DRAFT
+            && in_array($newStatus, [
+                DoctorSettlement::STATUS_SUBMITTED,
+                DoctorSettlement::STATUS_APPROVED,
+                DoctorSettlement::STATUS_PAID,
+            ], true)
+            && $doctorSettlement->submitted_at === null) {
+            $updates['submitted_at'] = now();
+        }
 
         if (! empty($validated['notes'])) {
             $updates['notes'] = $doctorSettlement->notes

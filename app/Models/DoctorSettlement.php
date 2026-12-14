@@ -22,6 +22,8 @@ class DoctorSettlement extends Model
 
     public const PERIOD_MONTHLY = 'monthly';
 
+    public const PERIOD_CUSTOM = 'custom';
+
     protected $fillable = [
         'doctor_id',
         'period_type',

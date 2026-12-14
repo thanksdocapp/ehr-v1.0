@@ -12,8 +12,11 @@
 
 @section('content')
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <h1 class="h3 mb-0">Doctor settlement requests</h1>
+        <a href="{{ route('admin.doctor-settlements.create', request()->only('doctor_id')) }}" class="btn btn-primary">
+            <i class="fas fa-plus me-1"></i>Create settlement
+        </a>
     </div>
     <p class="text-muted small mb-3">
         The total is stored when a settlement is created. If older rows show £0.00 after a fix, open the request and use <strong>Recalculate from payments</strong> (draft or submitted) to rebuild lines and the total.

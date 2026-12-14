@@ -982,6 +982,8 @@ Route::group(['middleware' => 'installed'], function () {
 
         Route::prefix('doctor-settlements')->name('doctor-settlements.')->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\DoctorSettlementsController::class, 'index'])->name('index');
+            Route::get('/create', [\App\Http\Controllers\Admin\DoctorSettlementsController::class, 'create'])->name('create');
+            Route::post('/', [\App\Http\Controllers\Admin\DoctorSettlementsController::class, 'store'])->name('store');
             Route::post('{doctorSettlement}/recalculate', [\App\Http\Controllers\Admin\DoctorSettlementsController::class, 'recalculate'])->name('recalculate');
             Route::get('{doctorSettlement}/export-csv', [\App\Http\Controllers\Admin\DoctorSettlementsController::class, 'exportCsv'])->name('export-csv');
             Route::get('{doctorSettlement}/export-pdf', [\App\Http\Controllers\Admin\DoctorSettlementsController::class, 'exportPdf'])->name('export-pdf');

@@ -72,6 +72,31 @@ class DoctorSettlementService
     ): DoctorSettlement {
         [$start, $end] = $this->periodBounds($periodType, $referenceDate);
 
+        return $this->createDraftSettlementForDateRange($doctor, $start, $end, $periodType, $notes);
+    }
+
+    public function createDraftSettlementForDateRange(
+        Doctor $doctor,
+        Carbon $periodStart,
+        Carbon $periodEnd,
+        string $periodType = DoctorSettlement::PERIOD_CUSTOM,
+        ?string $notes = null,
+        string $initialStatus = DoctorSettlement::STATUS_DRAFT
+    ): DoctorSettlement {
+        $start = $periodStart->copy()->startOfDay();
+        $end = $periodEnd->copy()->startOfDay();
+
+        if ($end->lt($start)) {
+            throw new \InvalidArgumentException('Period end must be on or after period start.');
+        }
+
+        if (! in_array($initialStatus, [
+            DoctorSettlement::STATUS_DRAFT,
+            DoctorSettlement::STATUS_SUBMITTED,
+        ], true)) {
+            throw new \InvalidArgumentException('Initial status must be draft or submitted.');
+        }
+
         $existing = DoctorSettlement::query()
             ->where('doctor_id', $doctor->id)
             ->whereDate('period_start', $start->toDateString())
@@ -79,21 +104,22 @@ class DoctorSettlementService
             ->first();
 
         if ($existing) {
-            throw new \InvalidArgumentException('A settlement for this period already exists.');
+            throw new \InvalidArgumentException('A settlement for this doctor and date range already exists.');
         }
 
         $lines = $this->collectLineDataForPeriod($doctor, $start, $end);
         $total = round((float) $lines->sum('amount'), 2);
 
-        return DB::transaction(function () use ($doctor, $periodType, $start, $end, $notes, $lines, $total) {
+        return DB::transaction(function () use ($doctor, $periodType, $start, $end, $notes, $lines, $total, $initialStatus) {
             $settlement = DoctorSettlement::create([
                 'doctor_id' => $doctor->id,
                 'period_type' => $periodType,
                 'period_start' => $start->toDateString(),
                 'period_end' => $end->toDateString(),
-                'status' => DoctorSettlement::STATUS_DRAFT,
+                'status' => $initialStatus,
                 'total_amount' => $total,
                 'notes' => $notes,
+                'submitted_at' => $initialStatus === DoctorSettlement::STATUS_SUBMITTED ? now() : null,
             ]);
 
             foreach ($lines as $row) {

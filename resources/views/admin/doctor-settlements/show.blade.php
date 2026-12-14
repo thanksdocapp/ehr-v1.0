@@ -103,7 +103,7 @@
         </div>
 
         <div class="col-lg-4">
-            @if(in_array($doctorSettlement->status, [DoctorSettlement::STATUS_SUBMITTED, DoctorSettlement::STATUS_APPROVED], true))
+            @if(in_array($doctorSettlement->status, [DoctorSettlement::STATUS_DRAFT, DoctorSettlement::STATUS_SUBMITTED, DoctorSettlement::STATUS_APPROVED], true))
             <div class="card shadow">
                 <div class="card-header">Update status</div>
                 <div class="card-body">
@@ -113,7 +113,12 @@
                         <div class="mb-3">
                             <label class="form-label">New status</label>
                             <select name="status" class="form-select" required>
-                                @if($doctorSettlement->status === DoctorSettlement::STATUS_SUBMITTED)
+                                @if($doctorSettlement->status === DoctorSettlement::STATUS_DRAFT)
+                                    <option value="submitted">Submitted</option>
+                                    <option value="approved">Approved</option>
+                                    <option value="rejected">Rejected</option>
+                                    <option value="paid">Paid</option>
+                                @elseif($doctorSettlement->status === DoctorSettlement::STATUS_SUBMITTED)
                                     <option value="approved">Approved</option>
                                     <option value="rejected">Rejected</option>
                                     <option value="paid">Paid</option>
